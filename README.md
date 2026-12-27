@@ -9,6 +9,11 @@ Egg [Pelican](https://pelican.dev) pour un serveur Garry's Mod optimisé.
 
 [MySQLOO](https://github.com/FredyH/MySQLOO) 9.7.6 s'active avec la variable `MYSQLOO`.
 
+## Prérequis
+
+- Un processeur x86-64 et environ 10 Go de disque.
+- Des modules binaires en 64 bits (`gmsv_*_linux64.dll`). Les modules 32 bits ne se chargent pas.
+
 ## Installation
 
 Dans Pelican : Admin, Eggs, Importer, puis ce lien :
@@ -21,7 +26,7 @@ https://raw.githubusercontent.com/Augaton/gmod-turbo-egg/main/egg-gmod-turbo.yam
 
 Le nom du serveur, le mot de passe, l'écran de chargement et le FastDL se règlent dans les variables. Un champ vide garde la valeur de `server.cfg`.
 
-Le démarrage écrit ces réglages dans `cfg/panel.cfg` et ajoute `exec panel.cfg` à la fin de `server.cfg` si la ligne manque.
+Le démarrage écrit ces réglages dans `cfg/panel.cfg` et ajoute `exec panel.cfg` à la fin de `server.cfg` si la ligne manque. Sans réglage dans le panel, `server.cfg` n'est pas touché.
 
 ## Mises à jour
 
@@ -33,7 +38,16 @@ Le démarrage écrit ces réglages dans `cfg/panel.cfg` et ajoute `exec panel.cf
 | gmsv_async_stdout, MySQLOO et le script de démarrage | À la réinstallation du serveur |
 | L'egg | Bouton de mise à jour dans Pelican |
 
-La réinstallation garde `server.cfg`.
+La réinstallation garde ces fichiers : `server.cfg`, `autoexec.cfg`, `mount.cfg`, `network.cfg`, `game.cfg`, `listenserver.cfg`, `mapcycle.txt` et `settings/users.txt`. Les autres fichiers d'origine de Garry's Mod sont remis à neuf.
+
+## En cas de problème
+
+| Message | Solution |
+|---|---|
+| `somme SHA-256 introuvable` | GitHub limite les téléchargements : réessaie dans une heure |
+| `SteamCMD n'a pas pu installer Garry's Mod` | Libère du disque puis réinstalle |
+| `introuvable : réinstalle le serveur` | Réinstalle le serveur depuis le panel |
+| Le serveur reste « en démarrage » | Il attend Steam : vérifie sa connexion et le token GSLT |
 
 ## Mesures
 
