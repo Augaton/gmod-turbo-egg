@@ -34,6 +34,7 @@ scripts:
       SERVER=/mnt/server
       EGG=$SERVER/.egg
       TMP=$(mktemp -d)
+      TURBO_COMMIT=1d02b904a5eb2ff6916d66f745e847cdeefc8781
       MYSQLOO_VERSION=9.7.6
       MYSQLOO_SHA256=13b07a4bce3a29d3d1e5484ea8da34dfbc8ea329294947a0081fa7981431d36e
 
@@ -69,6 +70,7 @@ scripts:
       fetch_release Augaton/rusty-srcds linux.zip "$TMP/linux.zip"
       unzip -oq "$TMP/linux.zip" lemni_srcds LEMNI_LICENSE.txt LEMNI_THIRD_PARTY_LICENSES.txt -d "$SERVER"
 
+      rm -rf "$EGG/glua-turbo"
       mkdir -p "$EGG/async_stdout" "$EGG/glua-turbo" "$EGG/mysqloo"
       fetch_release Augaton/gmsv_async_stdout gmsv_async_stdout_linux64.dll "$EGG/async_stdout/gmsv_async_stdout_linux64.dll"
       fetch_release Augaton/gmsv_async_stdout async_stdout.lua "$EGG/async_stdout/async_stdout.lua"
@@ -76,7 +78,7 @@ scripts:
       curl -fsSL --retry 3 -o "$EGG/mysqloo/gmsv_mysqloo_linux64.dll" "https://github.com/FredyH/MySQLOO/releases/download/$MYSQLOO_VERSION/gmsv_mysqloo_linux64.dll"
       echo "$MYSQLOO_SHA256  $EGG/mysqloo/gmsv_mysqloo_linux64.dll" | sha256sum --check --quiet
 
-      curl -fsSL --retry 3 https://codeload.github.com/Augaton/glua-turbo/tar.gz/refs/heads/main | tar -xz -C "$EGG/glua-turbo" --strip-components=1
+      curl -fsSL --retry 3 "https://codeload.github.com/Augaton/glua-turbo/tar.gz/$TURBO_COMMIT" | tar -xz -C "$EGG/glua-turbo" --strip-components=1
 
       if [ ! -f "$EGG/installed" ]; then
           cat > garrysmod/cfg/server.cfg <<'CFG'
@@ -112,6 +114,7 @@ scripts:
 
       exec banned_ip.cfg
       exec banned_user.cfg
+      exec panel.cfg
       CFG
           touch garrysmod/cfg/banned_ip.cfg garrysmod/cfg/banned_user.cfg "$EGG/installed"
       fi
@@ -123,26 +126,58 @@ scripts:
       LUA=garrysmod/lua
       EGG=.egg
       HOOK=$LUA/includes/modules/hook.lua
-      TURBO_URL=https://codeload.github.com/Augaton/glua-turbo/tar.gz/refs/heads/main
+      CFG=garrysmod/cfg
+      TURBO_REPO=Augaton/glua-turbo
       RUSTY_URL=https://github.com/Augaton/rusty-srcds/releases/latest/download
 
+      latest_turbo() {
+          local url
+          url=$(curl -s -m 10 -o /dev/null -w '%{redirect_url}' "https://github.com/$TURBO_REPO/releases/latest")
+          [[ "$url" =~ /releases/tag/([A-Za-z0-9._-]+)$ ]] && echo "${BASH_REMATCH[1]}"
+      }
+
       update_turbo() {
-          local tmp=$EGG/glua-turbo.new file
+          local tag tmp=$EGG/glua-turbo.new file
+          tag=$(latest_turbo)
+          if [ -z "$tag" ]; then
+              echo "glua-turbo : aucune release trouvée, la version installée est gardée"
+              return
+          fi
+          if [ "$(cat "$EGG/glua-turbo/.release" 2>/dev/null)" = "$tag" ]; then
+              echo "glua-turbo $tag est à jour"
+              return
+          fi
           rm -rf "$tmp"
           mkdir -p "$tmp"
-          if curl -fsSL -m 20 "$TURBO_URL" 2>/dev/null | tar -xz -C "$tmp" --strip-components=1 2>/dev/null; then
+          if curl -fsSL -m 20 "https://codeload.github.com/$TURBO_REPO/tar.gz/refs/tags/$tag" 2>/dev/null | tar -xz -C "$tmp" --strip-components=1 2>/dev/null; then
               for file in 1_meta 2_random_patches 3_glua_ext 4_net derma_convar_fix hook_v2; do
                   [ -s "$tmp/$file.lua" ] || break
               done
               if [ -s "$tmp/$file.lua" ]; then
+                  echo "$tag" > "$tmp/.release"
                   rm -rf "$EGG/glua-turbo"
                   mv "$tmp" "$EGG/glua-turbo"
-                  echo "glua-turbo est à jour"
+                  echo "glua-turbo $tag installé"
                   return
               fi
           fi
           rm -rf "$tmp"
-          echo "glua-turbo n'a pas pu être mis à jour, la version installée est gardée"
+          echo "glua-turbo $tag n'a pas pu être installé, la version précédente est gardée"
+      }
+
+      panel_cvar() {
+          local value=${2//[$'\r\n"']/}
+          [ -n "$value" ] && printf '%s "%s"\n' "$1" "$value"
+      }
+
+      write_panel_cfg() {
+          {
+              panel_cvar hostname "$SERVER_NAME"
+              panel_cvar sv_password "$SERVER_PASSWORD"
+              panel_cvar sv_loadingurl "$LOADING_URL"
+              panel_cvar sv_downloadurl "$FASTDL_URL"
+          } > "$CFG/panel.cfg"
+          grep -qsE '^[[:space:]]*exec[[:space:]]+"?panel(\.cfg)?"?' "$CFG/server.cfg" || printf '\nexec panel.cfg\n' >> "$CFG/server.cfg"
       }
 
       rusty_needs_hook() {
@@ -162,6 +197,8 @@ scripts:
           grep -qs print-super-hooks "$HOOK" || return
           [ -f "$EGG/hook.lua.original" ] && cp "$EGG/hook.lua.original" "$HOOK"
       }
+
+      write_panel_cfg
 
       if [ "$GLUA_TURBO" = 1 ]; then
           update_turbo
@@ -228,7 +265,7 @@ variables:
       - 'in:rusty,original'
   - sort: 2
     name: 'GLua Turbo'
-    description: "1 : installe glua-turbo (Lua serveur et client) et le met à jour à chaque démarrage.\n0 : le retire."
+    description: "1 : installe glua-turbo (Lua serveur et client) et suit sa dernière release à chaque démarrage.\n0 : le retire."
     env_variable: GLUA_TURBO
     default_value: '1'
     user_viewable: true
@@ -247,6 +284,54 @@ variables:
       - 'required'
       - 'boolean'
   - sort: 4
+    name: 'Nom du serveur'
+    description: 'Vide : garde celui de server.cfg.'
+    env_variable: SERVER_NAME
+    default_value: ''
+    user_viewable: true
+    user_editable: true
+    rules:
+      - 'nullable'
+      - 'string'
+      - 'max:120'
+      - 'not_regex:/["\r\n]/'
+  - sort: 5
+    name: 'Mot de passe'
+    description: 'Demandé aux joueurs. Vide : garde celui de server.cfg.'
+    env_variable: SERVER_PASSWORD
+    default_value: ''
+    user_viewable: true
+    user_editable: true
+    rules:
+      - 'nullable'
+      - 'string'
+      - 'max:60'
+      - 'not_regex:/["\s]/'
+  - sort: 6
+    name: 'Écran de chargement'
+    description: 'L''adresse de la page. Vide : garde celle de server.cfg.'
+    env_variable: LOADING_URL
+    default_value: ''
+    user_viewable: true
+    user_editable: true
+    rules:
+      - 'nullable'
+      - 'url:http,https'
+      - 'max:250'
+      - 'not_regex:/["\s]/'
+  - sort: 7
+    name: 'FastDL'
+    description: 'L''adresse de téléchargement rapide. Vide : garde celle de server.cfg.'
+    env_variable: FASTDL_URL
+    default_value: ''
+    user_viewable: true
+    user_editable: true
+    rules:
+      - 'nullable'
+      - 'url:http,https'
+      - 'max:250'
+      - 'not_regex:/["\s]/'
+  - sort: 8
     name: 'Map'
     description: "La map au démarrage."
     env_variable: SRCDS_MAP
@@ -257,7 +342,7 @@ variables:
       - 'required'
       - 'string'
       - 'regex:/^[\w.-]+$/'
-  - sort: 5
+  - sort: 9
     name: 'Mode de jeu'
     description: "Le dossier du gamemode, par exemple sandbox ou darkrp."
     env_variable: GAMEMODE
@@ -268,7 +353,7 @@ variables:
       - 'required'
       - 'string'
       - 'alpha_dash'
-  - sort: 6
+  - sort: 10
     name: 'Joueurs maximum'
     description: "Le nombre de places."
     env_variable: MAX_PLAYERS
@@ -279,7 +364,7 @@ variables:
       - 'required'
       - 'integer'
       - 'between:1,128'
-  - sort: 7
+  - sort: 11
     name: 'Tickrate'
     description: "33 convient au roleplay. 66 est plus fluide et utilise plus de CPU."
     env_variable: TICKRATE
@@ -290,7 +375,7 @@ variables:
       - 'required'
       - 'integer'
       - 'between:11,100'
-  - sort: 8
+  - sort: 12
     name: 'Collection Workshop'
     description: "L'ID de la collection (les chiffres à la fin de l'URL)."
     env_variable: WORKSHOP_ID
@@ -300,7 +385,7 @@ variables:
     rules:
       - 'nullable'
       - 'integer'
-  - sort: 9
+  - sort: 13
     name: 'Token Steam (GSLT)'
     description: "À créer pour l'app 4000 sur https://steamcommunity.com/dev/managegameservers"
     env_variable: STEAM_ACC
@@ -312,7 +397,7 @@ variables:
       - 'string'
       - 'alpha_num'
       - 'size:32'
-  - sort: 10
+  - sort: 14
     name: 'Lua Refresh'
     description: "1 : recharge les fichiers Lua modifiés.\n0 : désactivé, conseillé en production."
     env_variable: LUA_REFRESH
@@ -322,7 +407,7 @@ variables:
     rules:
       - 'required'
       - 'boolean'
-  - sort: 11
+  - sort: 15
     name: 'Mise à jour de GMod'
     description: "1 : met à jour Garry's Mod à chaque démarrage."
     env_variable: AUTO_UPDATE
@@ -332,7 +417,7 @@ variables:
     rules:
       - 'required'
       - 'boolean'
-  - sort: 12
+  - sort: 16
     name: 'App ID'
     description: "Ne pas modifier."
     env_variable: SRCDS_APPID
@@ -343,7 +428,7 @@ variables:
       - 'required'
       - 'integer'
       - 'in:4020'
-  - sort: 13
+  - sort: 17
     name: 'Branche Steam'
     description: "Ne pas modifier : Rusty SRCDS et le module async_stdout sont en 64 bits."
     env_variable: SRCDS_BETAID
