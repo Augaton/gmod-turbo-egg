@@ -1,102 +1,115 @@
 # Garry's Mod Turbo
 
-Egg [Pelican](https://pelican.dev) pour un serveur Garry's Mod optimisé.
+[Français](README.fr.md)
 
-| Moteur | Contenu |
+[Pelican](https://pelican.dev) egg for an optimized Garry's Mod server.
+
+| Engine | Contents |
 |---|---|
-| `rusty` (par défaut) | [Rusty SRCDS](https://github.com/Augaton/rusty-srcds) |
-| `original` | srcds de Valve en 64 bits, [glua-turbo](https://github.com/Augaton/glua-turbo) et [gmsv_async_stdout](https://github.com/Augaton/gmsv_async_stdout) |
+| `rusty` (default) | [Rusty SRCDS](https://github.com/Augaton/rusty-srcds) |
+| `original` | Valve's 64-bit srcds, [glua-turbo](https://github.com/Augaton/glua-turbo) and [gmsv_async_stdout](https://github.com/Augaton/gmsv_async_stdout) |
 
-[MySQLOO](https://github.com/FredyH/MySQLOO) 9.7.6 s'active avec la variable `MYSQLOO`.
+Turn on [MySQLOO](https://github.com/FredyH/MySQLOO) 9.7.6 with the `MYSQLOO` variable.
 
-## Prérequis
+## Requirements
 
-- Un processeur x86-64 et environ 10 Go de disque.
-- Des modules binaires en 64 bits (`gmsv_*_linux64.dll`). Les modules 32 bits ne se chargent pas : le démarrage les liste dans la console.
+- An x86-64 CPU and about 10 GB of disk.
+- 64-bit binary modules (`gmsv_*_linux64.dll`). 32-bit modules do not load: the console lists them at startup.
 
 ## Installation
 
-Dans Pelican : Admin, Eggs, Importer, puis ce lien :
+In Pelican: Admin, Eggs, Import, then this link:
 
 ```
 https://raw.githubusercontent.com/Augaton/gmod-turbo-egg/main/egg-gmod-turbo.yaml
 ```
 
-## Réglages dans le panel
+## Panel settings
 
-Le nom du serveur, le mot de passe, le mot de passe RCON, l'écran de chargement et le FastDL se règlent dans les variables. Un champ vide garde la valeur de `server.cfg`.
+The server name, password, RCON password, loading screen and FastDL are set in the variables. An empty field keeps the value from `server.cfg`.
 
-Le démarrage écrit ces réglages dans `cfg/panel.cfg` et ajoute `exec panel.cfg` à la fin de `server.cfg` si la ligne manque. Sans réglage dans le panel, `server.cfg` n'est pas touché.
+At startup, these settings are written to `cfg/panel.cfg`, and `exec panel.cfg` is added at the end of `server.cfg` if the line is missing. With no setting in the panel, `server.cfg` is not touched.
 
-| Variable | Valeurs |
+| Variable | Values |
 |---|---|
-| `GLUA_TURBO` | `auto` : activé sur `original`, coupé sur `rusty`. `1` : toujours activé. `0` : toujours coupé |
-| `RUSTY_VERSION` | `latest`, ou un numéro comme `1.3.2` pour rester sur cette version |
-| `EXTRA_ARGS` | Arguments ajoutés à la fin de la commande, par exemple `-allowlocalhttp +sv_hibernate_think 1` |
+| `GLUA_TURBO` | `auto`: on with `original`, off with `rusty`. `1`: always on. `0`: always off |
+| `RUSTY_VERSION` | `latest`, or a number such as `1.3.2` to stay on that version |
+| `EXTRA_ARGS` | Arguments added at the end of the command, for example `-allowlocalhttp +sv_hibernate_think 1` |
+| `SCRIPT_UPDATE` | `1`: the start script updates itself. `0`: it only changes on reinstall |
 
-Un serveur installé avant l'ajout de ces options garde `GLUA_TURBO` à `1` ou `0` : choisis `auto`, puis réinstalle le serveur pour recevoir le nouveau script de démarrage.
+A server installed before version 1.0.0 must be reinstalled once. Its `GLUA_TURBO` stays at `1` or `0`: choose `auto`.
 
-## Mises à jour
+## Updates
 
-| Quoi | Quand |
+| What | When |
 |---|---|
-| Garry's Mod | À chaque démarrage |
-| glua-turbo | À chaque démarrage s'il est activé, vers sa dernière [release](https://github.com/Augaton/glua-turbo/releases) |
-| Rusty SRCDS | Tout seul (réglable dans `lemni.ini`), sauf si `RUSTY_VERSION` fixe une version |
-| gmsv_async_stdout, MySQLOO et le script de démarrage | À la réinstallation du serveur |
-| L'egg | Bouton de mise à jour dans Pelican |
+| Garry's Mod | At every start |
+| glua-turbo | At every start if it is on, to its latest [release](https://github.com/Augaton/glua-turbo/releases) |
+| Rusty SRCDS | By itself (configurable in `lemni.ini`), unless `RUSTY_VERSION` pins a version |
+| Start script | At every start, to the latest [release](https://github.com/Augaton/gmod-turbo-egg/releases) of this repository. If it fails before launching the engine, the previous version comes back |
+| gmsv_async_stdout and MySQLOO | When the server is reinstalled |
+| The egg | Update button in Pelican |
 
-La réinstallation garde ces fichiers : `server.cfg`, `autoexec.cfg`, `mount.cfg`, `network.cfg`, `game.cfg`, `listenserver.cfg`, `mapcycle.txt` et `settings/users.txt`. Les autres fichiers d'origine de Garry's Mod sont remis à neuf.
+A reinstall keeps these files: `server.cfg`, `autoexec.cfg`, `mount.cfg`, `network.cfg`, `game.cfg`, `listenserver.cfg`, `mapcycle.txt` and `settings/users.txt`. Other original Garry's Mod files are reset.
 
-## En cas de problème
+## Troubleshooting
 
 | Message | Solution |
 |---|---|
-| `somme SHA-256 introuvable` | GitHub limite les téléchargements : réessaie dans une heure |
-| `SteamCMD n'a pas pu installer Garry's Mod` | Libère du disque puis réinstalle |
-| `introuvable : réinstalle le serveur` | Réinstalle le serveur depuis le panel |
-| `ces modules de garrysmod/lua/bin ne marchent pas ici` | Installe leur version `_linux64.dll` |
-| `n'a pas pu être installé, la version présente est gardée` | Vérifie que cette version existe dans les [releases](https://github.com/Augaton/rusty-srcds/releases), puis redémarre |
-| `arguments en plus ignorés` | Ferme le guillemet dans `EXTRA_ARGS` |
-| Le serveur reste « en démarrage » | Il attend Steam : vérifie sa connexion et le token GSLT |
+| `SHA-256 not found` | GitHub is limiting downloads: try again in an hour |
+| `SteamCMD could not install Garry's Mod` | Free some disk space, then reinstall |
+| `not found: reinstall the server` | Reinstall the server from the panel |
+| `these modules in garrysmod/lua/bin do not work here` | Install their `_linux64.dll` version |
+| `could not be installed, keeping the current version` | Check that the version exists in the [releases](https://github.com/Augaton/rusty-srcds/releases), then restart |
+| `extra arguments ignored` | Close the quote in `EXTRA_ARGS` |
+| `start script … failed, back to …` | Nothing to do: the previous version is running and the failed one is skipped |
+| The server stays "starting" | It is waiting for Steam: check its connection and the GSLT token |
 
-## Mesures
+## Benchmarks
 
-Médiane de 3 passages, le 27 décembre 2026. Machine virtuelle Xeon à 2,1 GHz, 2 cœurs pour le serveur, `gm_construct`, sandbox, 66 ticks par seconde. Les 64 joueurs sont simulés par le `botclient` de Rusty SRCDS.
+Median of 3 runs, December 27, 2026. 2.1 GHz Xeon virtual machine, 2 cores for the server, `gm_construct`, sandbox, 66 ticks per second. The 64 players are simulated by Rusty SRCDS's `botclient`.
 
-CPU utilisé (100 % = un cœur) :
-
-| | Original | Original + glua-turbo | Rusty 1.3.2 | Rusty 1.3.2 + glua-turbo |
-|---|---:|---:|---:|---:|
-| 64 joueurs | 113 % | 111 % | 56 % | 60 % |
-| 64 joueurs et 80 hooks d'addons | 110 % | 112 % | 70 % | 80 % |
-| 64 joueurs et 300 props en mouvement | 106 % | 105 % | 104 % | 99 % |
-| 24 bots (`bot`), sans joueur | 22 % | 22 % | 17 % | 16 % |
-
-Temps entre deux ticks, 99 % sont en dessous (15 ms est l'idéal) :
+CPU used (100% = one core):
 
 | | Original | Original + glua-turbo | Rusty 1.3.2 | Rusty 1.3.2 + glua-turbo |
 |---|---:|---:|---:|---:|
-| 64 joueurs | 51 ms | 57 ms | 20 ms | 21 ms |
-| 64 joueurs et 80 hooks d'addons | 59 ms | 40 ms | 21 ms | 19 ms |
-| 64 joueurs et 300 props en mouvement | 170 ms | 220 ms | 27 ms | 23 ms |
+| 64 players | 113% | 111% | 56% | 60% |
+| 64 players and 80 addon hooks | 110% | 112% | 70% | 80% |
+| 64 players and 300 moving props | 106% | 105% | 104% | 99% |
+| 24 bots (`bot`), no players | 22% | 22% | 17% | 16% |
 
-Durée d'un appel Lua, en nanosecondes :
+Time between two ticks, 99th percentile (15 ms is ideal):
+
+| | Original | Original + glua-turbo | Rusty 1.3.2 | Rusty 1.3.2 + glua-turbo |
+|---|---:|---:|---:|---:|
+| 64 players | 51 ms | 57 ms | 20 ms | 21 ms |
+| 64 players and 80 addon hooks | 59 ms | 40 ms | 21 ms | 19 ms |
+| 64 players and 300 moving props | 170 ms | 220 ms | 27 ms | 23 ms |
+
+Time of one Lua call, in nanoseconds:
 
 | | Original | Original + glua-turbo | Rusty 1.3.2 | Rusty 1.3.2 + glua-turbo |
 |---|---:|---:|---:|---:|
 | `hook.Run`, 4 hooks | 183 | 30 | 10 | 11 |
 | `hook.Run`, 40 hooks | 1370 | 127 | 100 | 107 |
-| Champ d'une entité (`ent.champ`) | 65 | 0,3 | 0,3 | 0,3 |
-| `Player:SteamID64` | 133 | 0,3 | 0,3 | 0,3 |
+| Entity field (`ent.field`) | 65 | 0.3 | 0.3 | 0.3 |
+| `Player:SteamID64` | 133 | 0.3 | 0.3 | 0.3 |
 
-Mémoire à la fin : 291 Mo, 292 Mo, 332 Mo et 344 Mo.
+Memory at the end: 291 MB, 292 MB, 332 MB and 344 MB.
 
-- Rusty SRCDS apporte presque tout le gain de CPU avec des joueurs. Il utilise plus de mémoire dans ce test.
-- glua-turbo accélère beaucoup les appels Lua du moteur original, mais son effet sur le CPU total ne dépasse pas le bruit de mesure ici. Il compte surtout pour les addons lourds en Lua.
-- Sur Rusty 1.3.2, glua-turbo n'apporte pas de gain net dans ces mesures.
-- Rusty 1.3.2 a été compilé depuis les sources, au commit du tag `v1.3.2`.
+- Rusty SRCDS brings almost all of the CPU gain with players. It uses more memory in this test.
+- glua-turbo makes Lua calls much faster on the original engine, but its effect on total CPU stays within measurement noise here. It matters most for addons heavy in Lua.
+- On Rusty 1.3.2, glua-turbo brings no clear gain in these tests.
+- Rusty 1.3.2 was built from source, at the commit of tag `v1.3.2`.
 
-## Licence de Rusty SRCDS
+## Publishing a version
 
-Un hébergeur ne peut pas proposer Rusty SRCDS à ses clients sans l'accord écrit d'Oracle, l'auteur de Lemni SRCDS. Voir [sa licence](https://github.com/Augaton/rusty-srcds/blob/main/LICENSE.md).
+1. Edit the files in `src/` and raise `EGG_VERSION` in `src/main.sh`.
+2. Run `python3 build.py`, then push to `main`.
+3. Create a release whose tag is `v` followed by that version, such as `v1.0.1`.
+
+`src/start.sh` and `src/install.sh` only reach a server when it is reinstalled.
+
+## Rusty SRCDS license
+
+A hosting company cannot offer Rusty SRCDS to its customers without written permission from Oracle, the author of Lemni SRCDS. See [its license](https://github.com/Augaton/rusty-srcds/blob/main/LICENSE.md).
