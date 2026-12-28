@@ -1,7 +1,7 @@
 meta:
   version: PLCN_v3
   update_url: 'https://raw.githubusercontent.com/Augaton/gmod-turbo-egg/main/egg-gmod-turbo.yaml'
-exported_at: '2026-12-27T21:00:00+00:00'
+exported_at: '2026-12-28T08:00:00+00:00'
 name: "Garry's Mod Turbo"
 author: noreply@users.noreply.github.com
 uuid: 3b8f5d0a-6a0e-4c55-9d43-1f7e2ac9b604
@@ -174,7 +174,6 @@ scripts:
       HOOK=$LUA/includes/modules/hook.lua
       CFG=garrysmod/cfg
       TURBO_REPO=Augaton/glua-turbo
-      RUSTY_URL=https://github.com/Augaton/rusty-srcds/releases/latest/download
 
       latest_turbo() {
           local url
@@ -227,13 +226,6 @@ scripts:
           grep -qsE '^[[:space:]]*exec[[:space:]]+"?panel(\.cfg)?"?' "$CFG/server.cfg" || printf '\nexec panel.cfg\n' >> "$CFG/server.cfg"
       }
 
-      rusty_needs_hook() {
-          local latest
-          latest=$(curl -fsSL -m 5 "$RUSTY_URL/version.txt" 2>/dev/null)
-          [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 1
-          [ "$(printf '%s\n' "$latest" 1.3.1 | sort -V | tail -n 1)" = 1.3.1 ]
-      }
-
       use_hook() {
           [ -f "$EGG/glua-turbo/hook_v2.lua" ] && [ -f "$HOOK" ] || return
           grep -q print-super-hooks "$HOOK" || cp "$HOOK" "$EGG/hook.lua.original"
@@ -256,7 +248,7 @@ scripts:
           rm -f "$LUA"/autorun/{1_meta,2_random_patches,3_glua_ext,4_net}.lua "$LUA/autorun/client/derma_convar_fix.lua"
       fi
 
-      if [ "$GLUA_TURBO" = 1 ] && { [ "$SERVER_ENGINE" = original ] || rusty_needs_hook; }; then
+      if [ "$GLUA_TURBO" = 1 ] && [ "$SERVER_ENGINE" = original ]; then
           use_hook
       else
           restore_hook

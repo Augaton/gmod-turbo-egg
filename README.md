@@ -55,35 +55,36 @@ Médiane de 3 passages, le 27 décembre 2026. Machine virtuelle Xeon à 2,1 GHz,
 
 CPU utilisé (100 % = un cœur) :
 
-| | Original | Original + glua-turbo | Rusty 1.3.1 | Rusty 1.3.1 + glua-turbo |
+| | Original | Original + glua-turbo | Rusty 1.3.2 | Rusty 1.3.2 + glua-turbo |
 |---|---:|---:|---:|---:|
-| 64 joueurs | 113 % | 111 % | 60 % | 60 % |
-| 64 joueurs et 80 hooks d'addons | 110 % | 112 % | 80 % | 81 % |
-| 64 joueurs et 300 props en mouvement | 106 % | 105 % | 116 % | 96 % |
-| 24 bots (`bot`), sans joueur | 22 % | 22 % | 34 % | 39 % |
+| 64 joueurs | 113 % | 111 % | 56 % | 60 % |
+| 64 joueurs et 80 hooks d'addons | 110 % | 112 % | 70 % | 80 % |
+| 64 joueurs et 300 props en mouvement | 106 % | 105 % | 104 % | 99 % |
+| 24 bots (`bot`), sans joueur | 22 % | 22 % | 17 % | 16 % |
 
 Temps entre deux ticks, 99 % sont en dessous (15 ms est l'idéal) :
 
-| | Original | Original + glua-turbo | Rusty 1.3.1 | Rusty 1.3.1 + glua-turbo |
+| | Original | Original + glua-turbo | Rusty 1.3.2 | Rusty 1.3.2 + glua-turbo |
 |---|---:|---:|---:|---:|
-| 64 joueurs | 51 ms | 57 ms | 19 ms | 19 ms |
-| 64 joueurs et 80 hooks d'addons | 59 ms | 40 ms | 21 ms | 21 ms |
-| 64 joueurs et 300 props en mouvement | 170 ms | 220 ms | 26 ms | 24 ms |
+| 64 joueurs | 51 ms | 57 ms | 20 ms | 21 ms |
+| 64 joueurs et 80 hooks d'addons | 59 ms | 40 ms | 21 ms | 19 ms |
+| 64 joueurs et 300 props en mouvement | 170 ms | 220 ms | 27 ms | 23 ms |
 
 Durée d'un appel Lua, en nanosecondes :
 
-| | Original | Original + glua-turbo | Rusty 1.3.1 | Rusty 1.3.1 + glua-turbo |
+| | Original | Original + glua-turbo | Rusty 1.3.2 | Rusty 1.3.2 + glua-turbo |
 |---|---:|---:|---:|---:|
-| `hook.Run`, 4 hooks | 183 | 30 | 102 | 39 |
-| `hook.Run`, 40 hooks | 1370 | 127 | 500 | 154 |
+| `hook.Run`, 4 hooks | 183 | 30 | 10 | 11 |
+| `hook.Run`, 40 hooks | 1370 | 127 | 100 | 107 |
 | Champ d'une entité (`ent.champ`) | 65 | 0,3 | 0,3 | 0,3 |
 | `Player:SteamID64` | 133 | 0,3 | 0,3 | 0,3 |
 
-Mémoire à la fin : 291 Mo, 292 Mo, 351 Mo et 379 Mo.
+Mémoire à la fin : 291 Mo, 292 Mo, 332 Mo et 344 Mo.
 
 - Rusty SRCDS apporte presque tout le gain de CPU avec des joueurs. Il utilise plus de mémoire dans ce test.
 - glua-turbo accélère beaucoup les appels Lua du moteur original, mais son effet sur le CPU total ne dépasse pas le bruit de mesure ici. Il compte surtout pour les addons lourds en Lua.
-- Avec Rusty 1.3.2, compilé depuis les sources car pas encore publié, 40 hooks prennent 100 ns et 24 bots 17 % de CPU, sans glua-turbo.
+- Sur Rusty 1.3.2, glua-turbo n'apporte pas de gain net dans ces mesures.
+- Rusty 1.3.2 a été compilé depuis les sources, au commit du tag `v1.3.2`.
 
 ## Licence de Rusty SRCDS
 
