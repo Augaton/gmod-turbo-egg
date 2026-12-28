@@ -4,15 +4,15 @@ Egg [Pelican](https://pelican.dev) pour un serveur Garry's Mod optimisé.
 
 | Moteur | Contenu |
 |---|---|
-| `rusty` (par défaut) | [Rusty SRCDS](https://github.com/Augaton/rusty-srcds) et [glua-turbo](https://github.com/Augaton/glua-turbo) |
-| `original` | srcds de Valve en 64 bits, glua-turbo et [gmsv_async_stdout](https://github.com/Augaton/gmsv_async_stdout) |
+| `rusty` (par défaut) | [Rusty SRCDS](https://github.com/Augaton/rusty-srcds) |
+| `original` | srcds de Valve en 64 bits, [glua-turbo](https://github.com/Augaton/glua-turbo) et [gmsv_async_stdout](https://github.com/Augaton/gmsv_async_stdout) |
 
 [MySQLOO](https://github.com/FredyH/MySQLOO) 9.7.6 s'active avec la variable `MYSQLOO`.
 
 ## Prérequis
 
 - Un processeur x86-64 et environ 10 Go de disque.
-- Des modules binaires en 64 bits (`gmsv_*_linux64.dll`). Les modules 32 bits ne se chargent pas.
+- Des modules binaires en 64 bits (`gmsv_*_linux64.dll`). Les modules 32 bits ne se chargent pas : le démarrage les liste dans la console.
 
 ## Installation
 
@@ -24,17 +24,25 @@ https://raw.githubusercontent.com/Augaton/gmod-turbo-egg/main/egg-gmod-turbo.yam
 
 ## Réglages dans le panel
 
-Le nom du serveur, le mot de passe, l'écran de chargement et le FastDL se règlent dans les variables. Un champ vide garde la valeur de `server.cfg`.
+Le nom du serveur, le mot de passe, le mot de passe RCON, l'écran de chargement et le FastDL se règlent dans les variables. Un champ vide garde la valeur de `server.cfg`.
 
 Le démarrage écrit ces réglages dans `cfg/panel.cfg` et ajoute `exec panel.cfg` à la fin de `server.cfg` si la ligne manque. Sans réglage dans le panel, `server.cfg` n'est pas touché.
+
+| Variable | Valeurs |
+|---|---|
+| `GLUA_TURBO` | `auto` : activé sur `original`, coupé sur `rusty`. `1` : toujours activé. `0` : toujours coupé |
+| `RUSTY_VERSION` | `latest`, ou un numéro comme `1.3.2` pour rester sur cette version |
+| `EXTRA_ARGS` | Arguments ajoutés à la fin de la commande, par exemple `-allowlocalhttp +sv_hibernate_think 1` |
+
+Un serveur installé avant l'ajout de ces options garde `GLUA_TURBO` à `1` ou `0` : choisis `auto`, puis réinstalle le serveur pour recevoir le nouveau script de démarrage.
 
 ## Mises à jour
 
 | Quoi | Quand |
 |---|---|
 | Garry's Mod | À chaque démarrage |
-| glua-turbo | À chaque démarrage, vers sa dernière [release](https://github.com/Augaton/glua-turbo/releases) |
-| Rusty SRCDS | Tout seul, réglable dans `lemni.ini` |
+| glua-turbo | À chaque démarrage s'il est activé, vers sa dernière [release](https://github.com/Augaton/glua-turbo/releases) |
+| Rusty SRCDS | Tout seul (réglable dans `lemni.ini`), sauf si `RUSTY_VERSION` fixe une version |
 | gmsv_async_stdout, MySQLOO et le script de démarrage | À la réinstallation du serveur |
 | L'egg | Bouton de mise à jour dans Pelican |
 
@@ -47,6 +55,9 @@ La réinstallation garde ces fichiers : `server.cfg`, `autoexec.cfg`, `mount.cfg
 | `somme SHA-256 introuvable` | GitHub limite les téléchargements : réessaie dans une heure |
 | `SteamCMD n'a pas pu installer Garry's Mod` | Libère du disque puis réinstalle |
 | `introuvable : réinstalle le serveur` | Réinstalle le serveur depuis le panel |
+| `ces modules de garrysmod/lua/bin ne marchent pas ici` | Installe leur version `_linux64.dll` |
+| `n'a pas pu être installé, la version présente est gardée` | Vérifie que cette version existe dans les [releases](https://github.com/Augaton/rusty-srcds/releases), puis redémarre |
+| `arguments en plus ignorés` | Ferme le guillemet dans `EXTRA_ARGS` |
 | Le serveur reste « en démarrage » | Il attend Steam : vérifie sa connexion et le token GSLT |
 
 ## Mesures

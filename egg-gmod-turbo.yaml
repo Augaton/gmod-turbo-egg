@@ -1,7 +1,7 @@
 meta:
   version: PLCN_v3
   update_url: 'https://raw.githubusercontent.com/Augaton/gmod-turbo-egg/main/egg-gmod-turbo.yaml'
-exported_at: '2026-12-28T08:00:00+00:00'
+exported_at: '2026-12-28T15:00:00+00:00'
 name: "Garry's Mod Turbo"
 author: noreply@users.noreply.github.com
 uuid: 3b8f5d0a-6a0e-4c55-9d43-1f7e2ac9b604
@@ -35,7 +35,7 @@ scripts:
       EGG=$SERVER/.egg
       BACKUP=$EGG/backup
       TMP=$(mktemp -d)
-      TURBO_COMMIT=1d02b904a5eb2ff6916d66f745e847cdeefc8781
+      TURBO_COMMIT=f30aa83de8369867e5d83edbaeabcb5957f1e8f3
       MYSQLOO_VERSION=9.7.6
       MYSQLOO_SHA256=13b07a4bce3a29d3d1e5484ea8da34dfbc8ea329294947a0081fa7981431d36e
       USER_FILES=(cfg/{server,autoexec,mount,network,game,listenserver}.cfg cfg/mapcycle.txt settings/users.txt)
@@ -174,6 +174,7 @@ scripts:
       HOOK=$LUA/includes/modules/hook.lua
       CFG=garrysmod/cfg
       TURBO_REPO=Augaton/glua-turbo
+      RUSTY_REPO=Augaton/rusty-srcds
 
       latest_turbo() {
           local url
@@ -221,6 +222,7 @@ scripts:
               panel_cvar sv_password "$SERVER_PASSWORD"
               panel_cvar sv_loadingurl "$LOADING_URL"
               panel_cvar sv_downloadurl "$FASTDL_URL"
+              panel_cvar rcon_password "$RCON_PASSWORD"
           } > "$CFG/panel.cfg"
           [ -s "$CFG/panel.cfg" ] || return
           grep -qsE '^[[:space:]]*exec[[:space:]]+"?panel(\.cfg)?"?' "$CFG/server.cfg" || printf '\nexec panel.cfg\n' >> "$CFG/server.cfg"
@@ -237,18 +239,96 @@ scripts:
           [ -f "$EGG/hook.lua.original" ] && cp "$EGG/hook.lua.original" "$HOOK"
       }
 
+      turbo_enabled() {
+          case "$GLUA_TURBO" in
+              1) return 0 ;;
+              0) return 1 ;;
+              *) [ "$SERVER_ENGINE" = original ] ;;
+          esac
+      }
+
+      remove_turbo() {
+          local file
+          while read -r file; do
+              [[ "$file" =~ ^[0-9]_[A-Za-z0-9_]+\.lua$ ]] && rm -f "$LUA/autorun/$file"
+          done < <(printf '%s\n' {1_meta,2_random_patches,3_glua_ext,4_net}.lua; cat "$EGG/turbo-files" 2>/dev/null)
+          rm -f "$EGG/turbo-files" "$LUA/autorun/client/derma_convar_fix.lua"
+      }
+
+      install_turbo() {
+          local file
+          mkdir -p "$LUA/autorun/client"
+          for file in "$EGG"/glua-turbo/[0-9]_*.lua; do
+              cp "$file" "$LUA/autorun/" && basename "$file" >> "$EGG/turbo-files"
+          done
+          cp "$EGG/glua-turbo/derma_convar_fix.lua" "$LUA/autorun/client/"
+      }
+
+      is_elf64() {
+          [ "$(head -c 5 "$1" 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 7f454c4602 ]
+      }
+
+      download_rusty() {
+          local version=$1 zip=$EGG/rusty.zip bin=$EGG/lemni_srcds.new sha offset
+          sha=$(curl -fsSL -m 15 "https://api.github.com/repos/$RUSTY_REPO/releases/tags/v$version" 2>/dev/null | tr ',' '\n' | awk '
+              /"name": *"/ { found = index($0, "\"linux.zip\"") > 0 }
+              found && match($0, /sha256:[0-9a-f]+/) { print substr($0, RSTART + 7, RLENGTH - 7); exit }')
+          [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || return 1
+          curl -fsSL -m 120 -o "$zip" "https://github.com/$RUSTY_REPO/releases/download/v$version/linux.zip" 2>/dev/null || return 1
+          echo "$sha  $zip" | sha256sum --check --status || return 1
+          offset=$(LC_ALL=C grep -abo lemni_srcds "$zip" | head -n 1 | cut -d: -f1)
+          [ "${offset:-0}" -ge 30 ] || return 1
+          tail -c "+$((offset - 29))" "$zip" | gzip -dc > "$bin" 2>/dev/null
+          is_elf64 "$bin" || return 1
+          chmod +x "$bin"
+          mv "$bin" lemni_srcds
+      }
+
+      pin_rusty() {
+          if [[ ! "$RUSTY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              rm -f "$EGG/rusty-pin"
+              return
+          fi
+          export LEMNI_NO_UPDATE=1
+          if [ "$(cat "$EGG/rusty-pin" 2>/dev/null)" = "$RUSTY_VERSION $(sha256sum 2>/dev/null < lemni_srcds)" ]; then
+              echo "Rusty SRCDS est fixé en $RUSTY_VERSION"
+              return
+          fi
+          if download_rusty "$RUSTY_VERSION"; then
+              echo "$RUSTY_VERSION $(sha256sum < lemni_srcds)" > "$EGG/rusty-pin"
+              echo "Rusty SRCDS $RUSTY_VERSION installé"
+          else
+              echo "ATTENTION : Rusty SRCDS $RUSTY_VERSION n'a pas pu être installé, la version présente est gardée"
+          fi
+          rm -f "$EGG/rusty.zip" "$EGG/lemni_srcds.new"
+      }
+
+      check_modules() {
+          local file name bad=()
+          for file in "$LUA"/bin/gmsv_*.dll; do
+              [ -f "$file" ] || continue
+              name=${file##*/}
+              case "$name" in
+                  *_linux64.dll) is_elf64 "$file" || bad+=("$name") ;;
+                  *) is_elf64 "${file%_*}_linux64.dll" || bad+=("$name") ;;
+              esac
+          done
+          [ ${#bad[@]} -gt 0 ] || return
+          echo "ATTENTION : ces modules de $LUA/bin ne marchent pas ici, il faut leur version _linux64.dll :"
+          printf '  - %s\n' "${bad[@]}"
+      }
+
       write_panel_cfg
 
-      if [ "$GLUA_TURBO" = 1 ]; then
+      if turbo_enabled; then
           update_turbo
-          mkdir -p "$LUA/autorun/client"
-          cp "$EGG"/glua-turbo/[1-4]_*.lua "$LUA/autorun/"
-          cp "$EGG/glua-turbo/derma_convar_fix.lua" "$LUA/autorun/client/"
+          remove_turbo
+          install_turbo
       else
-          rm -f "$LUA"/autorun/{1_meta,2_random_patches,3_glua_ext,4_net}.lua "$LUA/autorun/client/derma_convar_fix.lua"
+          remove_turbo
       fi
 
-      if [ "$GLUA_TURBO" = 1 ] && [ "$SERVER_ENGINE" = original ]; then
+      if turbo_enabled && [ "$SERVER_ENGINE" = original ]; then
           use_hook
       else
           restore_hook
@@ -262,6 +342,7 @@ scripts:
       else
           rm -f "$LUA/bin/gmsv_async_stdout_linux64.dll" "$LUA/autorun/server/async_stdout.lua"
           BIN=./lemni_srcds
+          pin_rusty
       fi
 
       MYSQL_SRC=$EGG/mysqloo/gmsv_mysqloo_linux64.dll
@@ -273,17 +354,27 @@ scripts:
           rm -f "$MYSQL_DST"
       fi
 
+      check_modules
+
       if [ ! -f "$BIN" ]; then
           echo "$BIN introuvable : réinstalle le serveur depuis le panel."
           exit 1
       fi
       chmod +x "$BIN"
-      echo "Moteur : $SERVER_ENGINE"
+      echo "Moteur : $SERVER_ENGINE, glua-turbo : $(turbo_enabled && echo oui || echo non)"
 
       ARGS=("$@")
       [ "$LUA_REFRESH" = 1 ] || ARGS=(-disableluarefresh "${ARGS[@]}")
       [ -n "$WORKSHOP_ID" ] && ARGS+=(+host_workshop_collection "$WORKSHOP_ID")
       [ -n "$STEAM_ACC" ] && ARGS+=(+sv_setsteamaccount "$STEAM_ACC")
+      if [ -n "$EXTRA_ARGS" ]; then
+          if EXTRA=$(xargs -n 1 printf '%s\n' <<< "$EXTRA_ARGS" 2>/dev/null); then
+              mapfile -t EXTRA <<< "$EXTRA"
+              ARGS+=("${EXTRA[@]}")
+          else
+              echo "ATTENTION : arguments en plus ignorés, un guillemet n'est pas fermé"
+          fi
+      fi
 
       export LD_LIBRARY_PATH="$PWD/bin/linux64:$PWD/linux64:$PWD/bin:$PWD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
       exec "$BIN" "${ARGS[@]}"
@@ -303,16 +394,27 @@ variables:
       - 'string'
       - 'in:rusty,original'
   - sort: 2
-    name: 'GLua Turbo'
-    description: 'Accélère le Lua du serveur et des joueurs. Suit la dernière release à chaque démarrage.'
-    env_variable: GLUA_TURBO
-    default_value: '1'
+    name: 'Version de Rusty'
+    description: 'latest : dernière version, mise à jour toute seule. Un numéro comme 1.3.3 garde cette version.'
+    env_variable: RUSTY_VERSION
+    default_value: 'latest'
     user_viewable: true
     user_editable: true
     rules:
       - 'required'
-      - 'boolean'
+      - 'string'
+      - 'regex:/^(latest|\d+\.\d+\.\d+)$/'
   - sort: 3
+    name: 'GLua Turbo'
+    description: 'auto : activé sur le moteur original, coupé sur Rusty. 1 : toujours activé. 0 : toujours coupé.'
+    env_variable: GLUA_TURBO
+    default_value: 'auto'
+    user_viewable: true
+    user_editable: true
+    rules:
+      - 'required'
+      - 'in:auto,1,0'
+  - sort: 4
     name: 'MySQLOO'
     description: 'Module MySQL 9.7.6, pour DarkRP et les addons qui en ont besoin.'
     env_variable: MYSQLOO
@@ -322,7 +424,7 @@ variables:
     rules:
       - 'required'
       - 'boolean'
-  - sort: 4
+  - sort: 5
     name: 'Nom du serveur'
     description: 'Vide : garde celui de server.cfg.'
     env_variable: SERVER_NAME
@@ -334,7 +436,7 @@ variables:
       - 'string'
       - 'max:120'
       - 'not_regex:/["\r\n]/'
-  - sort: 5
+  - sort: 6
     name: 'Mot de passe'
     description: 'Demandé aux joueurs. Vide : garde celui de server.cfg.'
     env_variable: SERVER_PASSWORD
@@ -346,7 +448,20 @@ variables:
       - 'string'
       - 'max:60'
       - 'not_regex:/["\s]/'
-  - sort: 6
+  - sort: 7
+    name: 'Mot de passe RCON'
+    description: 'Pour commander le serveur à distance. Vide : garde celui de server.cfg.'
+    env_variable: RCON_PASSWORD
+    default_value: ''
+    user_viewable: true
+    user_editable: true
+    rules:
+      - 'nullable'
+      - 'string'
+      - 'min:8'
+      - 'max:60'
+      - 'not_regex:/["\s]/'
+  - sort: 8
     name: 'Écran de chargement'
     description: 'L''adresse de la page. Vide : garde celle de server.cfg.'
     env_variable: LOADING_URL
@@ -358,7 +473,7 @@ variables:
       - 'url:http,https'
       - 'max:250'
       - 'not_regex:/["\s]/'
-  - sort: 7
+  - sort: 9
     name: 'FastDL'
     description: 'L''adresse de téléchargement rapide. Vide : garde celle de server.cfg.'
     env_variable: FASTDL_URL
@@ -370,7 +485,7 @@ variables:
       - 'url:http,https'
       - 'max:250'
       - 'not_regex:/["\s]/'
-  - sort: 8
+  - sort: 10
     name: 'Map'
     description: 'La map au démarrage, sans .bsp.'
     env_variable: SRCDS_MAP
@@ -381,7 +496,7 @@ variables:
       - 'required'
       - 'string'
       - 'regex:/^[\w.-]+$/'
-  - sort: 9
+  - sort: 11
     name: 'Mode de jeu'
     description: "Le dossier du gamemode, par exemple sandbox ou darkrp."
     env_variable: GAMEMODE
@@ -392,7 +507,7 @@ variables:
       - 'required'
       - 'string'
       - 'alpha_dash'
-  - sort: 10
+  - sort: 12
     name: 'Joueurs maximum'
     description: "Le nombre de places."
     env_variable: MAX_PLAYERS
@@ -403,7 +518,7 @@ variables:
       - 'required'
       - 'integer'
       - 'between:1,128'
-  - sort: 11
+  - sort: 13
     name: 'Tickrate'
     description: '33 convient au roleplay. 66 est plus fluide, mais utilise plus de CPU.'
     env_variable: TICKRATE
@@ -414,7 +529,7 @@ variables:
       - 'required'
       - 'integer'
       - 'between:11,100'
-  - sort: 12
+  - sort: 14
     name: 'Collection Workshop'
     description: "L'ID de la collection (les chiffres à la fin de l'URL)."
     env_variable: WORKSHOP_ID
@@ -424,7 +539,7 @@ variables:
     rules:
       - 'nullable'
       - 'integer'
-  - sort: 13
+  - sort: 15
     name: 'Token Steam (GSLT)'
     description: "À créer pour l'app 4000 sur https://steamcommunity.com/dev/managegameservers"
     env_variable: STEAM_ACC
@@ -436,7 +551,18 @@ variables:
       - 'string'
       - 'alpha_num'
       - 'size:32'
-  - sort: 14
+  - sort: 16
+    name: 'Arguments en plus'
+    description: 'Ajoutés à la fin de la commande, par exemple : -allowlocalhttp +sv_hibernate_think 1'
+    env_variable: EXTRA_ARGS
+    default_value: ''
+    user_viewable: true
+    user_editable: true
+    rules:
+      - 'nullable'
+      - 'string'
+      - 'max:500'
+  - sort: 17
     name: 'Lua Refresh'
     description: 'Recharge les fichiers Lua modifiés sans redémarrer. À laisser désactivé en production.'
     env_variable: LUA_REFRESH
@@ -446,7 +572,7 @@ variables:
     rules:
       - 'required'
       - 'boolean'
-  - sort: 15
+  - sort: 18
     name: 'Mise à jour de GMod'
     description: "Met à jour Garry's Mod à chaque démarrage."
     env_variable: AUTO_UPDATE
@@ -456,7 +582,7 @@ variables:
     rules:
       - 'required'
       - 'boolean'
-  - sort: 16
+  - sort: 19
     name: 'App ID'
     description: "Ne pas modifier."
     env_variable: SRCDS_APPID
@@ -467,7 +593,7 @@ variables:
       - 'required'
       - 'integer'
       - 'in:4020'
-  - sort: 17
+  - sort: 20
     name: 'Branche Steam'
     description: "Ne pas modifier : Rusty SRCDS et le module async_stdout sont en 64 bits."
     env_variable: SRCDS_BETAID
