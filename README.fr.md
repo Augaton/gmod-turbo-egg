@@ -45,7 +45,7 @@ Un serveur installé avant la version 1.0.0 doit être réinstallé une fois. So
 |---|---|
 | Garry's Mod | À chaque démarrage |
 | glua-turbo | À chaque démarrage s'il est activé, vers sa dernière [release](https://github.com/Augaton/glua-turbo/releases) |
-| Rusty SRCDS | Tout seul (réglable dans `lemni.ini`), sauf si `RUSTY_VERSION` fixe une version |
+| Rusty SRCDS | Tout seul (réglable dans `rusty.ini`), sauf si `RUSTY_VERSION` fixe une version |
 | Script de démarrage | À chaque démarrage, vers la dernière [release](https://github.com/Augaton/gmod-turbo-egg/releases) de ce dépôt. S'il échoue avant de lancer le moteur, l'ancienne version revient |
 | gmsv_async_stdout et MySQLOO | À la réinstallation du serveur |
 | L'egg | Bouton de mise à jour dans Pelican |

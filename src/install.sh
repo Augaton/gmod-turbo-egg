@@ -4,7 +4,7 @@ SERVER=/mnt/server
 EGG=$SERVER/.egg
 BACKUP=$EGG/backup
 TMP=$(mktemp -d)
-TURBO_COMMIT=f30aa83de8369867e5d83edbaeabcb5957f1e8f3
+TURBO_COMMIT=1f9faf5998d1fffda3dce60e56ab45147e683d44
 MYSQLOO_VERSION=9.7.6
 MYSQLOO_SHA256=13b07a4bce3a29d3d1e5484ea8da34dfbc8ea329294947a0081fa7981431d36e
 USER_FILES=(cfg/{server,autoexec,mount,network,game,listenserver}.cfg cfg/mapcycle.txt settings/users.txt)
@@ -81,7 +81,8 @@ cp linux64/steamclient.so "$SERVER/.steam/sdk64/"
 echo "Installing optimizations"
 cd "$SERVER"
 fetch_release Augaton/rusty-srcds linux.zip "$TMP/linux.zip"
-unzip -oq "$TMP/linux.zip" lemni_srcds LEMNI_LICENSE.txt LEMNI_THIRD_PARTY_LICENSES.txt -d "$SERVER"
+rm -f rusty_srcds lemni_srcds
+unzip -oq "$TMP/linux.zip" -x srcds_run srcds_run_x64 -d "$SERVER"
 fetch_release Augaton/gmsv_async_stdout gmsv_async_stdout_linux64.dll "$EGG/async_stdout/gmsv_async_stdout_linux64.dll"
 fetch_release Augaton/gmsv_async_stdout async_stdout.lua "$EGG/async_stdout/async_stdout.lua"
 
@@ -142,5 +143,5 @@ START
 cat > "$EGG/start/main.sh" <<'MAIN'
 @MAIN@
 MAIN
-chmod +x start.sh lemni_srcds
+chmod +x start.sh
 echo "Installation complete"

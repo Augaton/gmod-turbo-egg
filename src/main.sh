@@ -1,5 +1,5 @@
 #!/bin/bash
-EGG_VERSION=1.0.0
+EGG_VERSION=1.0.1
 
 LUA=garrysmod/lua
 EGG=.egg
@@ -100,39 +100,67 @@ is_elf64() {
     [ "$(head -c 5 "$1" 2>/dev/null | od -An -tx1 | tr -d ' \n')" = 7f454c4602 ]
 }
 
+rusty_bin() {
+    is_elf64 rusty_srcds && echo rusty_srcds || echo lemni_srcds
+}
+
+latest_rusty() {
+    curl -fsSL -m 10 "https://github.com/$RUSTY_REPO/releases/latest/download/version.txt" 2>/dev/null | tr -d '[:space:]'
+}
+
 download_rusty() {
-    local version=$1 zip=$EGG/rusty.zip bin=$EGG/lemni_srcds.new sha offset
+    local version=$1 zip=$EGG/rusty.zip bin=$EGG/rusty.new name sha offset
     sha=$(curl -fsSL -m 15 "https://api.github.com/repos/$RUSTY_REPO/releases/tags/v$version" 2>/dev/null | tr ',' '\n' | awk '
         /"name": *"/ { found = index($0, "\"linux.zip\"") > 0 }
         found && match($0, /sha256:[0-9a-f]+/) { print substr($0, RSTART + 7, RLENGTH - 7); exit }')
     [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || return 1
     curl -fsSL -m 120 -o "$zip" "https://github.com/$RUSTY_REPO/releases/download/v$version/linux.zip" 2>/dev/null || return 1
     echo "$sha  $zip" | sha256sum --check --status || return 1
-    offset=$(LC_ALL=C grep -abo lemni_srcds "$zip" | head -n 1 | cut -d: -f1)
-    [ "${offset:-0}" -ge 30 ] || return 1
-    tail -c "+$((offset - 29))" "$zip" | gzip -dc > "$bin" 2>/dev/null
-    is_elf64 "$bin" || return 1
-    chmod +x "$bin"
-    mv "$bin" lemni_srcds
+    for name in rusty_srcds lemni_srcds; do
+        offset=$(LC_ALL=C grep -abo "$name" "$zip" | head -n 1 | cut -d: -f1)
+        [ "${offset:-0}" -ge 30 ] || continue
+        tail -c "+$((offset - 29))" "$zip" | gzip -dc > "$bin" 2>/dev/null
+        is_elf64 "$bin" || continue
+        chmod +x "$bin"
+        rm -f rusty_srcds lemni_srcds
+        mv "$bin" "$name"
+        [ "$name" = rusty_srcds ] || restore_old_names
+        return 0
+    done
+    return 1
+}
+
+restore_old_names() {
+    local file
+    for file in rusty.ini "$CFG/rusty_permissions.txt" garrysmod/data/rusty; do
+        [ -e "$file" ] && [ ! -e "${file/rusty/lemni}" ] && mv "$file" "${file/rusty/lemni}"
+    done
+}
+
+install_rusty() {
+    if download_rusty "$1"; then
+        echo "Rusty SRCDS $1 installed"
+    else
+        echo "WARNING: Rusty SRCDS $1 could not be installed, keeping the current version"
+        false
+    fi
+    local code=$?
+    rm -f "$EGG/rusty.zip" "$EGG/rusty.new"
+    return $code
 }
 
 pin_rusty() {
     if [[ ! "$RUSTY_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         rm -f "$EGG/rusty-pin"
+        is_elf64 "$(rusty_bin)" || install_rusty "$(latest_rusty)"
         return
     fi
-    export LEMNI_NO_UPDATE=1
-    if [ "$(cat "$EGG/rusty-pin" 2>/dev/null)" = "$RUSTY_VERSION $(sha256sum 2>/dev/null < lemni_srcds)" ]; then
+    export RUSTY_NO_UPDATE=1 LEMNI_NO_UPDATE=1
+    if [ "$(cat "$EGG/rusty-pin" 2>/dev/null)" = "$RUSTY_VERSION $(sha256sum 2>/dev/null < "$(rusty_bin)")" ]; then
         echo "Rusty SRCDS is pinned to $RUSTY_VERSION"
         return
     fi
-    if download_rusty "$RUSTY_VERSION"; then
-        echo "$RUSTY_VERSION $(sha256sum < lemni_srcds)" > "$EGG/rusty-pin"
-        echo "Rusty SRCDS $RUSTY_VERSION installed"
-    else
-        echo "WARNING: Rusty SRCDS $RUSTY_VERSION could not be installed, keeping the current version"
-    fi
-    rm -f "$EGG/rusty.zip" "$EGG/lemni_srcds.new"
+    install_rusty "$RUSTY_VERSION" && echo "$RUSTY_VERSION $(sha256sum < "$(rusty_bin)")" > "$EGG/rusty-pin"
 }
 
 check_modules() {
@@ -173,8 +201,8 @@ if [ "$SERVER_ENGINE" = original ]; then
     BIN=./bin/linux64/srcds
 else
     rm -f "$LUA/bin/gmsv_async_stdout_linux64.dll" "$LUA/autorun/server/async_stdout.lua"
-    BIN=./lemni_srcds
     pin_rusty
+    BIN=./$(rusty_bin)
 fi
 
 MYSQL_SRC=$EGG/mysqloo/gmsv_mysqloo_linux64.dll
@@ -188,7 +216,7 @@ fi
 
 check_modules
 
-if [ ! -f "$BIN" ]; then
+if ! is_elf64 "$BIN"; then
     abort "$BIN not found: reinstall the server from the panel."
 fi
 chmod +x "$BIN"
