@@ -102,6 +102,19 @@ Memory at the end: 291 MB, 292 MB, 332 MB and 344 MB.
 - On Rusty 1.3.2, glua-turbo brings no clear gain in these tests.
 - Rusty 1.3.2 was built from source, at the commit of tag `v1.3.2`.
 
+### Rusty SRCDS 1.3.13
+
+CPU used (100% = one core):
+
+| | Rusty 1.3.2 | Rusty 1.3.13 | Rusty 1.3.13 + glua-turbo |
+|---|---:|---:|---:|
+| 64 players | 52% | 48% | 53% |
+| 64 players and 80 addon hooks | 70% | 62% | 73% |
+| 64 players and 300 moving props | 106% | 105% | 98% |
+| Empty server, 33 ticks per second, `gm_flatgrass` | 0.64% | 0.16% | – |
+
+Published Rusty binaries, measured in turn on December 31, 2026 (3 runs, 2 runs for the empty server). Do not compare with the tables above: the machine was not the same. Differences of a few points between runs are normal. An empty server sleeps since 1.3.3; with `+sv_hibernate_think 1`, it uses 0.6%.
+
 ## Publishing a version
 
 1. Edit the files in `src/` and raise `EGG_VERSION` in `src/main.sh`.
